@@ -23,6 +23,8 @@ jobs:
         run: flutter create . --platforms=android --org id.co.siuntung
       - name: Install dependencies
         run: flutter pub get
+      - name: Run widget tests
+        run: flutter test
       - name: Check Dart code
         run: flutter analyze lib --no-fatal-infos
       - name: Build release APK
