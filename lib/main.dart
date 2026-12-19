@@ -25,7 +25,7 @@ class DB {
   Future<Database> get db async {
     if (_database != null) return _database!;
     final dir = await getDatabasesPath();
-    _database = await openDatabase(path.join(dir, 'siuntung.db'), version: 2,
+    _database = await openDatabase(path.join(dir, 'siuntung.db'), version: 3,
       onCreate: (d, v) async {
         await d.execute('CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, name TEXT, role TEXT)');
         await d.execute('CREATE TABLE products(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, category TEXT, buy_price REAL, sell_price REAL, stock INTEGER, min_stock INTEGER)');
@@ -54,6 +54,8 @@ class DB {
         if (oldVersion < 2) {
           await d.execute('ALTER TABLE sale_items ADD COLUMN product_name TEXT');
           await d.execute("ALTER TABLE sales ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'PAID'");
+        }
+        if (oldVersion < 3) {
           await d.execute('CREATE TABLE IF NOT EXISTS app_settings(setting_key TEXT PRIMARY KEY, setting_value BLOB)');
         }
       });
