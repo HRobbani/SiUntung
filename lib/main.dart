@@ -78,7 +78,16 @@ class DB {
       return sid;
     });
   }
-  Future<void> expense(double amount,String category,String note,int userId) async => (await db).insert('cash_transactions',{'type':'EXPENSE','category':category,'amount':amount,'note':note,'created_at':DateTime.now().toIso8601String(),'user_id':userId});
+  Future<void> expense(double amount, String category, String note, int userId) async {
+    await (await db).insert('cash_transactions', {
+      'type': 'EXPENSE',
+      'category': category,
+      'amount': amount,
+      'note': note,
+      'created_at': DateTime.now().toIso8601String(),
+      'user_id': userId,
+    });
+  }
   Future<List<Map<String,Object?>>> cashRows() async => (await db).query('cash_transactions',orderBy:'id DESC',limit:40);
   Future<Map<String,double>> report() async {
     final d=await db;
