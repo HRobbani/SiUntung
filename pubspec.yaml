@@ -12,7 +12,7 @@ dependencies:
   path: ^1.9.1
   intl: ^0.20.2
   pdf: ^3.14.0
-  printing: ^6.0.0
+  printing: ^5.15.1
   image_picker: ^1.2.4
 dev_dependencies:
   flutter_test:
