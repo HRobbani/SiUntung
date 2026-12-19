@@ -29,7 +29,7 @@ class DB {
       onCreate: (d, v) async {
         await d.execute('CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, name TEXT, role TEXT)');
         await d.execute('CREATE TABLE products(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, category TEXT, buy_price REAL, sell_price REAL, stock INTEGER, min_stock INTEGER)');
-        await d.execute('CREATE TABLE sales(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, total REAL, payment_method TEXT, paid REAL, change_amount REAL, user_id INTEGER, payment_status TEXT NOT NULL DEFAULT 'PAID')');
+        await d.execute("CREATE TABLE sales(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, total REAL, payment_method TEXT, paid REAL, change_amount REAL, user_id INTEGER, payment_status TEXT NOT NULL DEFAULT 'PAID')");
         await d.execute('CREATE TABLE sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER, product_id INTEGER, qty INTEGER, price REAL, cost REAL, product_name TEXT)');
         await d.execute('CREATE TABLE cash_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, category TEXT, amount REAL, note TEXT, created_at TEXT, user_id INTEGER)');
         await d.execute('CREATE TABLE stock_movements(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, type TEXT, qty INTEGER, note TEXT, created_at TEXT)');
@@ -706,7 +706,7 @@ class _ReportsState extends State<Reports> {
   }
 }
 
-Future<List<int>> buildReceiptPdf(Map<String,Object?> detail) async {
+Future<Uint8List> buildReceiptPdf(Map<String,Object?> detail) async {
   final sale = detail['sale'] as Map<String,Object?>;
   final items = detail['items'] as List<Map<String,Object?>>;
   final saleId = sale['id'];
@@ -781,7 +781,7 @@ Future<List<int>> buildReceiptPdf(Map<String,Object?> detail) async {
       ],
     ),
   );
-  return document.save();
+  return Uint8List.fromList(await document.save());
 }
 
 class ReceiptPage extends StatefulWidget {
