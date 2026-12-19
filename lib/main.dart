@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 import 'package:intl/intl.dart';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -31,6 +33,7 @@ class DB {
         await d.execute('CREATE TABLE sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER, product_id INTEGER, qty INTEGER, price REAL, cost REAL, product_name TEXT)');
         await d.execute('CREATE TABLE cash_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, category TEXT, amount REAL, note TEXT, created_at TEXT, user_id INTEGER)');
         await d.execute('CREATE TABLE stock_movements(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, type TEXT, qty INTEGER, note TEXT, created_at TEXT)');
+        await d.execute('CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY, setting_value BLOB)');
         await d.insert('users', {'username':'kasir01','password':'123456','name':'Kasir SiUntung','role':'kasir'});
         await d.insert('users', {'username':'pemilik01','password':'123456','name':'Pemilik Usaha','role':'pemilik'});
         await d.insert('users', {'username':'admin','password':'admin123','name':'Administrator','role':'admin'});
@@ -51,6 +54,7 @@ class DB {
         if (oldVersion < 2) {
           await d.execute('ALTER TABLE sale_items ADD COLUMN product_name TEXT');
           await d.execute("ALTER TABLE sales ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'PAID'");
+          await d.execute('CREATE TABLE IF NOT EXISTS app_settings(setting_key TEXT PRIMARY KEY, setting_value BLOB)');
         }
       });
     return _database!;
@@ -142,6 +146,26 @@ class DB {
       });
       return saleId;
     });
+  }
+
+  Future<Uint8List?> getQrisImage() async {
+    final rows = await (await db).query(
+      'app_settings',
+      columns: ['setting_value'],
+      where: 'setting_key=?',
+      whereArgs: ['qris_merchant_image'],
+    );
+    if (rows.isEmpty) return null;
+    final value = rows.first['setting_value'];
+    return value == null ? null : Uint8List.fromList(List<int>.from(value as List));
+  }
+
+  Future<void> saveQrisImage(Uint8List bytes) async {
+    await (await db).insert(
+      'app_settings',
+      {'setting_key': 'qris_merchant_image', 'setting_value': bytes},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<Map<String,Object?>?> saleDetails(int saleId) async {
@@ -243,6 +267,7 @@ class _POSState extends State<POS> {
   List<Map<String,Object?>> items = [];
   final Map<int,int> cart = {};
   final search = TextEditingController();
+  Uint8List? qrisBytes;
 
   @override
   void initState() {
@@ -252,6 +277,7 @@ class _POSState extends State<POS> {
 
   Future<void> load() async {
     items = await DB.i.availableProducts();
+    qrisBytes = await DB.i.getQrisImage();
     if (mounted) setState(() {});
   }
 
@@ -270,6 +296,7 @@ class _POSState extends State<POS> {
     final paidController = TextEditingController(text: amount.toStringAsFixed(0));
     String selectedMethod = 'Tunai';
     String? paymentError;
+    Uint8List? dialogQrisBytes = qrisBytes;
 
     final payment = await showDialog<Map<String,Object?>>(
       context: context,
@@ -315,16 +342,64 @@ class _POSState extends State<POS> {
                       color: const Color(0xFFEAF4F2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(Icons.qr_code_2, size: 54, color: teal),
-                        SizedBox(height: 8),
-                        Text('Pembayaran QRIS', style: TextStyle(fontWeight: FontWeight.bold)),
-                        SizedBox(height: 6),
-                        Text(
-                          'Gunakan QRIS resmi milik usaha yang dipajang di meja kasir. '
-                          'QRIS merchant belum dipasang di aplikasi ini. Periksa notifikasi '
-                          'pembayaran pada aplikasi merchant sebelum mengonfirmasi.',
+                        const Text('QRIS MERCHANT', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 10),
+                        if (dialogQrisBytes != null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.memory(
+                              dialogQrisBytes!,
+                              height: 210,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Text('Gambar QRIS tidak dapat dibuka.'),
+                            ),
+                          )
+                        else
+                          const Column(
+                            children: [
+                              Icon(Icons.qr_code_2, size: 54, color: teal),
+                              SizedBox(height: 8),
+                              Text('QRIS belum dipasang oleh pemilik/admin.'),
+                              SizedBox(height: 6),
+                              Text(
+                                'Pemilik usaha dapat memasang gambar QRIS merchant dari galeri. '
+                                'Gunakan QRIS resmi yang diterbitkan penyedia pembayaran.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        if (widget.user['role'] != 'kasir') ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                final image = await ImagePicker().pickImage(
+                                  source: ImageSource.gallery,
+                                  imageQuality: 95,
+                                );
+                                if (image == null) return;
+                                final bytes = await image.readAsBytes();
+                                await DB.i.saveQrisImage(bytes);
+                                if (!mounted) return;
+                                setState(() => qrisBytes = bytes);
+                                setDialogState(() => dialogQrisBytes = bytes);
+                              } catch (error) {
+                                setDialogState(() {
+                                  paymentError = 'Gagal memasang gambar QRIS: $error';
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.upload_file),
+                            label: Text(dialogQrisBytes == null ? 'Pasang gambar QRIS' : 'Ganti gambar QRIS'),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Setelah pelanggan membayar, periksa notifikasi transaksi pada aplikasi merchant. '
+                          'Konfirmasi hanya jika dana benar-benar diterima.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12),
                         ),
