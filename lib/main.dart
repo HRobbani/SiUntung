@@ -166,4 +166,58 @@ class _ReportsState extends State<Reports>{Map<String,double>? d;List<Map<String
 @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[const Text('Ringkasan laporan keseluruhan',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),const SizedBox(height:8),TileMetric('Pendapatan penjualan',rp.format(d?['sales']??0),Icons.point_of_sale),TileMetric('Laba kotor',rp.format(d?['gross']??0),Icons.trending_up),TileMetric('Total pengeluaran',rp.format(d?['expense']??0),Icons.payments_outlined),TileMetric('Estimasi laba bersih',rp.format(d?['net']??0),Icons.account_balance),const SizedBox(height:10),Text('Jumlah transaksi: '+(d?['count']??0).toInt().toString()),const SizedBox(height:16),const Text('Transaksi terbaru',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),...sales.map((x)=>Card(elevation:0,child:ListTile(leading:const Icon(Icons.receipt_long,color:teal),title:Text('Transaksi #'+x['id'].toString()),subtitle:Text(x['payment_method'].toString()),trailing:Text(rp.format(x['total']),style:const TextStyle(fontWeight:FontWeight.bold))))) ]));}
 
 class Alerts extends StatefulWidget{const Alerts({super.key});@override State<Alerts> createState()=>_AlertsState();}
-class _AlertsState extends State<Alerts>{List<Map<String,Object?>> rows=[];@override void initState(){super.initState();DB.i.low().then((v){if(mounted)setState(()=>rows=v);});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifikasi')),body:ListView(padding:const EdgeInsets.all(16),children:[if(rows.isEmpty)const Card(child:ListTile(leading:Icon(Icons.check_circle,color:teal),title:Text('Tidak ada peringatan stok'))),...rows.map((x)=>Card(color:const Color(0xFFFFF1C7),child:ListTile(leading:const Icon(Icons.warning_amber,color:Colors.orange),title:Text(x['name'].toString()+' menipis'),subtitle:Text('Sisa '+x['stock'].toString()+' • Minimum '+x['min_stock'].toString()))),const Card(child:ListTile(leading:Icon(Icons.info_outline,color:teal),title:Text('Mode offline aktif'),subtitle:Text('Data disimpan di perangkat ini.')))]));}
+class Alerts extends StatefulWidget {
+  const Alerts({super.key});
+  @override
+  State<Alerts> createState() => _AlertsState();
+}
+
+class _AlertsState extends State<Alerts> {
+  List<Map<String, Object?>> rows = [];
+
+  @override
+  void initState() {
+    super.initState();
+    DB.i.low().then((value) {
+      if (mounted) setState(() => rows = value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Notifikasi')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (rows.isEmpty)
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.check_circle, color: teal),
+                title: Text('Tidak ada peringatan stok'),
+              ),
+            ),
+          ...rows.map(
+            (item) => Card(
+              color: const Color(0xFFFFF1C7),
+              child: ListTile(
+                leading: const Icon(Icons.warning_amber, color: Colors.orange),
+                title: Text('${item['name']} menipis'),
+                subtitle: Text(
+                  'Sisa ${item['stock']} • Minimum ${item['min_stock']}',
+                ),
+              ),
+            ),
+          ),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline, color: teal),
+              title: Text('Mode offline aktif'),
+              subtitle: Text('Data disimpan di perangkat ini.'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
